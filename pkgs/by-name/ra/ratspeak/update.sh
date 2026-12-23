@@ -4,8 +4,9 @@
 # Update ratspeak and ratspeak-core to the latest Ratspeak release.
 #
 # release/dependency-set.json at a Ratspeak release tag names the Ratspeak Core
-# release and the commits of the protocol crates that release builds from, so
-# both packages and all their pins move together.
+# release and the protocol crates that release builds from, so both packages and
+# all their pins move together. Every pin is a release tag, checked against the
+# commit in that file.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -25,9 +26,19 @@ dependency_set() {
     curl -sfL "https://raw.githubusercontent.com/ratspeak/$1/$2/release/dependency-set.json"
 }
 
-# Commits of the protocol crates, one "name commit" pair per line.
+# Protocol crates, one "name version commit" triple per line.
 sibling_pins() {
-    jq -r '.components[] | select(.id != "ratspeak-core") | "\(.name) \(.commit)"' | sort
+    jq -r '.components[] | select(.id != "ratspeak-core") | "\(.name) \(.version) \(.commit)"' | sort
+}
+
+# Fail unless a tag points at the commit the release was built from.
+check_tag() {
+    local repo=$1 tag=$2 commit=$3 tagged
+    tagged=$(github_api "repos/ratspeak/$repo/commits/$tag" | jq -r .sha || true)
+    if [ "$tagged" != "$commit" ]; then
+        echo "error: $repo $tag is ${tagged:-missing}, the release pins $commit" >&2
+        exit 1
+    fi
 }
 
 prefetch() {
@@ -66,12 +77,7 @@ core_version=$(jq -r '.components[] | select(.id == "ratspeak-core") | .version'
 core_commit=$(jq -r '.components[] | select(.id == "ratspeak-core") | .commit' <<<"$pins")
 core_tag=v$core_version
 
-# ratspeak-core is packaged from its own release tag.
-tagged=$(github_api "repos/ratspeak/ratspeak-core/commits/$core_tag" | jq -r .sha)
-if [ "$tagged" != "$core_commit" ]; then
-    echo "error: ratspeak $new pins ratspeak-core $core_commit, which is not $core_tag ($tagged)" >&2
-    exit 1
-fi
+check_tag ratspeak-core "$core_tag" "$core_commit"
 
 # Both packages build against one set of protocol crates.
 siblings=$(sibling_pins <<<"$pins")
@@ -79,6 +85,10 @@ if [ "$siblings" != "$(dependency_set ratspeak-core "$core_tag" | sibling_pins)"
     echo "error: ratspeak $new and ratspeak-core $core_version pin different protocol crates" >&2
     exit 1
 fi
+
+while read -r repo version commit; do
+    check_tag "$repo" "v$version" "$commit"
+done <<<"$siblings"
 
 echo "updating ratspeak $current -> $new, ratspeak-core -> $core_version"
 
@@ -88,11 +98,11 @@ sed -i "/repo = \"Ratspeak\";/,/hash = / s|hash = \".*\";|hash = \"$(prefetch Ra
 sed -i -E "s|^(  version = )\"[^\"]+\";|\1\"$core_version\";|" "$core"
 sed -i "/repo = \"ratspeak-core\";/,/hash = / s|hash = \".*\";|hash = \"$(prefetch ratspeak-core "$core_tag")\";|" "$core"
 
-while read -r repo rev; do
-    echo "  $repo -> $rev"
+while read -r repo version _; do
+    echo "  $repo -> v$version"
     sed -i \
-        -e "/repo = \"$repo\";/,/hash = / s|rev = \".*\";|rev = \"$rev\";|" \
-        -e "/repo = \"$repo\";/,/hash = / s|hash = \".*\";|hash = \"$(prefetch "$repo" "$rev")\";|" \
+        -e "/repo = \"$repo\";/,/hash = / s|tag = \".*\";|tag = \"v$version\";|" \
+        -e "/repo = \"$repo\";/,/hash = / s|hash = \".*\";|hash = \"$(prefetch "$repo" "v$version")\";|" \
         "$core"
 done <<<"$siblings"
 

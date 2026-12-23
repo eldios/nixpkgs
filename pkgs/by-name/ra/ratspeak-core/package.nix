@@ -33,34 +33,34 @@ let
   };
 
   # The protocol crates are path dependencies resolved from sibling checkouts.
-  # release/dependency-set.json at the release tag names the commit of each one.
+  # release/dependency-set.json at the release tag names the version of each one.
   siblings = [
     (fetchFromGitHub {
       name = "rsReticulum";
       owner = "ratspeak";
       repo = "rsReticulum";
-      rev = "bff4d6384df2842bc0fd08d6048be19c8b6fc4c4";
+      tag = "v1.6.1";
       hash = "sha256-afrHZuiwCFAuoyyK2NUnzguEsfM2JwuTk85X1gqH+V0=";
     })
     (fetchFromGitHub {
       name = "rsLXMF";
       owner = "ratspeak";
       repo = "rsLXMF";
-      rev = "86b65cd5551c51dafe201535cecbca75a009028d";
+      tag = "v1.6.1";
       hash = "sha256-wegrxNlROttMV012thIJLLk+xF03BoMvCjEABZZi0lI=";
     })
     (fetchFromGitHub {
       name = "rsLXST";
       owner = "ratspeak";
       repo = "rsLXST";
-      rev = "95ba31ca43a80f8840547b4416594fcfdb8d5722";
+      tag = "v0.6.0";
       hash = "sha256-M9PG5bfrT2GkuHb67O5SETcaJywrkQHgRMGn64UeF6U=";
     })
     (fetchFromGitHub {
       name = "lrgp-rs";
       owner = "ratspeak";
       repo = "lrgp-rs";
-      rev = "3c7e25277210082711f883a47dcd0ccb1734d612";
+      tag = "v0.4.3";
       hash = "sha256-hfr5tMCtEblL5YM3HerAOyb8v03gEn9hW+SQLtUvVV0=";
     })
   ];
